@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Glow Parlour</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#5b1f45">
+<link href="https://fonts.googleapis.com/css2?family=Young+Serif&family=Figtree:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#fbf3f4;--card:#fff;--ink:#2a1a24;--muted:#7a6571;--berry:#5b1f45;--blush:#f6dde3;--gold:#e9a23b;--on-berry:#fff;--line:#ecd5db;--bad:#b3261e;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root{--bg:#1d1119;--card:#2a1822;--ink:#f7e9ee;--muted:#b99aa8;--berry:#e8a5c4;--blush:#3b2230;--gold:#f0b24f;--on-berry:#2a1018;--line:#44283a;--bad:#ff8a80}}
+*{box-sizing:border-box}html{color-scheme:light dark}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif}
+main{max-width:520px;margin:0 auto;padding:20px 16px 110px}
+h1,h2{font-family:"Young Serif",Georgia,serif;font-weight:400;color:var(--berry);margin:0}
+h1{font-size:34px;line-height:1.1}h2{font-size:21px;margin:26px 0 10px}
+.sub{color:var(--muted);margin:6px 0 0}
+.svc{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:14px;margin-bottom:8px;background:var(--card);border:1.5px solid var(--line);border-radius:14px;color:var(--ink);font:inherit;cursor:pointer}
+.svc[aria-pressed="true"]{border-color:var(--berry);background:var(--blush)}
+.svc b{display:block}.svc small{color:var(--muted)}.svc .p{margin-left:auto;font-weight:600;color:var(--berry)}
+.chk{width:22px;height:22px;border-radius:50%;border:2px solid var(--line);flex:none;display:grid;place-items:center;font-size:13px;color:transparent}
+.svc[aria-pressed="true"] .chk{background:var(--berry);border-color:var(--berry);color:var(--on-berry)}
+.row{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px}
+.chip{flex:none;padding:10px 14px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font:600 14px Figtree,sans-serif;cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--berry);color:var(--on-berry);border-color:var(--berry)}
+.chip:disabled{opacity:.4;text-decoration:line-through;cursor:not-allowed}
+input{width:100%;padding:13px;margin-bottom:10px;border:1.5px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);font:inherit}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:12px 16px calc(12px + env(safe-area-inset-bottom,0px))}
+.bar>div{max-width:520px;margin:0 auto;display:flex;align-items:center;gap:12px}
+.tot{flex:1}.tot small{display:block;color:var(--muted)}.tot b{font-size:20px;color:var(--berry)}
+.go{padding:14px 22px;border:0;border-radius:999px;background:var(--gold);color:#2a1a24;font:700 16px Figtree,sans-serif;cursor:pointer}
+.go:disabled{opacity:.45;cursor:not-allowed}
+.ok{background:var(--blush);border-radius:16px;padding:18px;margin-top:20px}
+.btn{display:block;text-align:center;margin-top:10px;padding:13px 16px;border-radius:999px;color:#fff;font-weight:700;text-decoration:none}
+.err{color:var(--bad);margin:0 0 8px;min-height:1.2em}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <h1 id="title"></h1>
+  <p class="sub">Apni appointment book karein – 2 minute mein.</p>
+  <p class="err" id="setup" hidden>Owner: CONFIG mein WhatsApp number daalein.</p>
+  <div id="form">
+    <h2>Services</h2><div id="svcs"></div>
+    <h2>Date</h2><div class="row" id="days"></div>
+    <h2>Time</h2><div class="row" id="times"></div>
+    <h2>Aapki details</h2>
+    <input id="name" placeholder="Naam" autocomplete="name">
+    <input id="phone" placeholder="Phone number" inputmode="tel" autocomplete="tel">
+    <h2 style="font-size:17px">Payment kaise karenge?</h2>
+    <div class="row" style="margin-bottom:10px"><button class="chip" id="p-upi" aria-pressed="true">UPI se pay karunga</button><button class="chip" id="p-cash" aria-pressed="false">Parlour pe cash</button></div>
+    <p class="sub" id="cash-note" hidden></p>
+    <p class="err" id="err" role="alert"></p>
+  </div>
+  <div id="done" class="ok" hidden></div>
+</main>
+<div class="bar" id="bar"><div>
+  <div class="tot"><small id="cnt">Koi service select nahi</small><b id="sum">₹0</b></div>
+  <button class="go" id="go" disabled>Book karein</button>
+</div></div>
+
+<script>
+const CONFIG={
+  name:"Glow Parlour",
+  whatsapp:"7303275731",
+  upi:"7320024705@axl",
+  cashMax:3000
+};
+const SERVICES=[
+  ["Haircut","Women's cut & style",400,45],
+  ["Facial","Cleanup + glow",800,60],
+  ["Threading","Eyebrows & upper lip",80,15],
+  ["Waxing","Full arms & legs",600,45],
+  ["Manicure","Nails & hand care",500,40],
+  ["Hair spa","Deep conditioning",900,60],
+  ["Bridal makeup","Full bridal look",8000,180]
+];
+const TIMES=["10:00","11:00","12:00","13:00","15:00","16:00","17:00","18:00"];
+
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const rs=n=>"₹"+Number(n).toLocaleString("en-IN");
+const key=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+const fmt=d=>d.toLocaleDateString("en-IN",{weekday:"short",day:"numeric",month:"short"});
+const days=[...Array(7)].map((_,i)=>{const d=new Date();d.setDate(d.getDate()+i);return d});
+const sel=new Set();let day=key(days[0]),time=null,pay="upi";
+const wa=CONFIG.whatsapp.replace(/\D/g,"").slice(-10);
+$("title").textContent=CONFIG.name;document.title=CONFIG.name;
+$("setup").hidden=wa.length===10;
+
+function drawSvcs(){
+  $("svcs").innerHTML="";
+  SERVICES.forEach((s,i)=>{
+    const b=document.createElement("button");b.className="svc";b.setAttribute("aria-pressed",sel.has(i));
+    b.innerHTML=`<span class="chk">✓</span><span><b>${esc(s[0])}</b><small>${esc(s[1])} · ${s[3]} min</small></span><span class="p">${rs(s[2])}</span>`;
+    b.onclick=()=>{sel.has(i)?sel.delete(i):sel.add(i);drawSvcs();totals()};
+    $("svcs").appendChild(b);
+  });
+}
+function drawDays(){
+  $("days").innerHTML="";
+  days.forEach(d=>{
+    const b=document.createElement("button");b.className="chip";b.textContent=fmt(d);
+    b.setAttribute("aria-pressed",key(d)===day);
+    b.onclick=()=>{day=key(d);time=null;drawDays();drawTimes();totals()};
+    $("days").appendChild(b);
+  });
+}
+function drawTimes(){
+  $("times").innerHTML="";const now=new Date();
+  TIMES.forEach(t=>{
+    const b=document.createElement("button");b.className="chip";b.textContent=t;
+    b.disabled=new Date(day+"T"+t)<now;b.setAttribute("aria-pressed",time===t);
+    b.onclick=()=>{time=t;drawTimes();totals()};
+    $("times").appendChild(b);
+  });
+}
+function setPay(p){pay=p;$("p-upi").setAttribute("aria-pressed",p==="upi");$("p-cash").setAttribute("aria-pressed",p==="cash")}
+function totals(){
+  const idx=[...sel],sum=idx.reduce((a,i)=>a+SERVICES[i][2],0);
+  $("sum").textContent=rs(sum);
+  $("cnt").textContent=idx.length?idx.length+" service"+(idx.length>1?"s":"")+" select ki":"Koi service select nahi";
+  $("go").disabled=!(idx.length&&time);
+  const noCash=sum>=CONFIG.cashMax;
+  $("p-cash").disabled=noCash;
+  $("cash-note").hidden=!noCash;
+  $("cash-note").textContent=rs(CONFIG.cashMax)+" ya usse zyada ki booking mein UPI payment zaroori hai.";
+  if(noCash&&pay==="cash")setPay("upi");
+}
+$("p-upi").onclick=()=>setPay("upi");$("p-cash").onclick=()=>setPay("cash");
+
+$("go").onclick=()=>{
+  const name=$("name").value.trim(),digits=$("phone").value.replace(/\D/g,"").slice(-10);
+  if(!name){$("err").textContent="Apna naam likhein.";return}
+  if(digits.length<10){$("err").textContent="10 digit ka phone number likhein.";return}
+  $("err").textContent="";
+  const idx=[...sel],svc=idx.map(i=>SERVICES[i][0]),total=idx.reduce((a,i)=>a+SERVICES[i][2],0);
+  if(pay==="cash"&&total>=CONFIG.cashMax){$("err").textContent="Itni badi booking mein UPI se payment karein.";return}
+  const when=fmt(new Date(day+"T00:00"))+", "+time;
+  const how=pay==="upi"?"UPI":"parlour pe cash";
+  const msg=`Namaste, main ${name} (${digits}). Booking: ${svc.join(", ")}. Date/time: ${when}. Total ${rs(total)}. Payment: ${how}.`;
+  let h=`<b>Bas ek step aur, ${esc(name)}!</b><br>${svc.map(esc).join(", ")}<br>${esc(when)} · ${rs(total)}`;
+  const u=CONFIG.upi.replace(/[^\w.@-]/g,"");
+  if(pay==="upi"&&u){
+    const q="upi://pay?pa="+u+"&pn="+encodeURIComponent(CONFIG.name)+"&am="+total+"&cu=INR&tn="+encodeURIComponent("Booking payment");
+    h+=`<a class="btn" style="background:var(--berry);color:var(--on-berry)" href="${esc(q)}">1. UPI se ${rs(total)} pay karein</a><small class="sub">UPI ID: ${esc(u)}</small>`;
+  }
+  h+=wa.length===10
+    ?`<a class="btn" style="background:#1f9d57" target="_blank" rel="noopener" href="https://wa.me/91${wa}?text=${encodeURIComponent(msg)}">${pay==="upi"&&u?"2. ":""}Booking WhatsApp pe bhejein</a><p class="sub">WhatsApp bhejne ke baad hi booking pakki hogi. UPI se pay kiya ho toh screenshot bhi wahin bhej dein.</p>`
+    :`<p class="err">Parlour ka WhatsApp number set nahi hai.</p>`;
+  h+=`<button class="chip" style="margin-top:14px" id="again">Nayi booking</button>`;
+  $("done").innerHTML=h;$("done").hidden=false;$("form").hidden=true;$("bar").hidden=true;
+  $("again").onclick=()=>{sel.clear();time=null;$("name").value=$("phone").value="";$("done").hidden=true;$("form").hidden=false;$("bar").hidden=false;drawSvcs();drawTimes();totals();scrollTo(0,0)};
+  scrollTo(0,0);
+};
+drawSvcs();drawDays();drawTimes();totals();
+</script>
+</body>
+</html>
